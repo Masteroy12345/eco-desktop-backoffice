@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Éco-Responsable — Carte 3D Isométrique Native v2 (Réseau Ramifié Yaoundé + CoMaps)</title>
+  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <style>
+    :root {
+      --forest: #114B36;
+      --forest-dark: #0B3526;
+      --emerald: #10B981;
+      --teal: #0F766E;
+      --gold: #E2B04A;
+      --red: #EF4444;
+      --amber: #F59E0B;
+      --surface: rgba(255, 255, 255, 0.90);
+      --surface-solid: #FFFFFF;
+      --border: rgba(203, 213, 225, 0.78);
+      --text: #0F172A;
+      --muted: #475569;
+      --shadow: 0 18px 45px rgba(15, 23, 42, 0.18);
+    }
+    body.dark {
+      --surface: rgba(15, 23, 42, 0.88);
+      --surface-solid: #0F172A;
+      --border: rgba(51, 65, 85, 0.85);
+      --text: #F8FAFC;
+      --muted: #94A3B8;
+      --shadow: 0 20px 50px rgba(0, 0, 0, 0.52);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #0B1220; color: var(--text); }
+    #map { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+    /* Native Floating Top Search & Brand Bar */
+    .hud-top {
+      position: absolute; top: 14px; left: 14px; right: 14px; z-index: 20;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      pointer-events: none;
+    }
+    .search-shell {
+      pointer-events: auto;
+      display: flex; align-items: center; gap: 10px;
+      background: var(--surface); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border); border-radius: 18px;
+      padding: 8px 14px; box-shadow: var(--shadow);
+      width: 390px; max-width: calc(100vw - 28px);
+    }
+    .logo-pill {
+      width: 36px; height: 36px; border-radius: 12px; flex-shrink: 0;
+      background: linear-gradient(135deg, var(--forest), var(--teal));
+      display: grid; place-items: center; color: #fff; font-weight: 900; font-size: 17px;
+      box-shadow: 0 4px 12px rgba(17, 75, 54, 0.35);
+    }
+    .search-shell input {
+      flex: 1; border: none; outline: none; background: transparent;
+      color: var(--text); font-size: 13.5px; font-weight: 600;
+    }
+    .search-shell input::placeholder { color: var(--muted); font-weight: 500; }
+    .icon-btn {
+      width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface-solid); color: var(--text); cursor: pointer;
+      display: grid; place-items: center; font-size: 15px; transition: transform 0.15s, background 0.15s;
+    }
+    .icon-btn:hover { transform: scale(1.06); }
+
+    /* Live KPI Chips */
+    .kpi-bar { pointer-events: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+    .kpi-chip {
+      background: var(--surface); backdrop-filter: blur(16px);
+      border: 1px solid var(--border); border-radius: 14px;
+      padding: 7px 13px; box-shadow: var(--shadow);
+      display: flex; align-items: center; gap: 8px;
+    }
+    .kpi-chip strong { font-size: 14px; font-weight: 800; color: var(--emerald); }
+    body:not(.dark) .kpi-chip strong { color: var(--forest); }
+    .kpi-chip span { font-size: 11px; color: var(--muted); font-weight: 600; }
+
+    /* Left Native Dock (Ramifications + Filtres + Actions) */
+    .dock {
+      position: absolute; top: 78px; left: 14px; z-index: 20; width: 320px;
+      background: var(--surface); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border); border-radius: 20px;
+      padding: 14px; box-shadow: var(--shadow);
+      display: flex; flex-direction: column; gap: 11px;
+      max-height: calc(100vh - 96px); overflow-y: auto;
+    }
+    .dock-head {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted);
+    }
+    .live-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(16, 185, 129, 0.15); color: #059669;
+      padding: 3px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 800;
+    }
+    body.dark .live-badge { color: #34D399; }
+    .pulse-dot { width: 7px; height: 7px; border-radius: 50%; background: #10B981; animation: ping 1.5s infinite; }
+    @keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(16,185,129,0.6); } 70% { box-shadow: 0 0 0 7px rgba(16,185,129,0); } 100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); } }
+
+    /* Ramified Branch Toggles */
+    .branch-list { display: flex; flex-direction: column; gap: 6px; }
+    .branch-item {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 10px; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--surface-solid); cursor: pointer; transition: all 0.16s;
+    }
+    .branch-item:hover { border-color: var(--emerald); }
+    .branch-item.off { opacity: 0.45; }
+    .branch-left { display: flex; align-items: center; gap: 8px; }
+    .branch-line { width: 14px; height: 4px; border-radius: 99px; }
+    .branch-name { font-size: 12px; font-weight: 700; }
+    .branch-sub { font-size: 10px; color: var(--muted); }
+    .branch-tag { font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: rgba(16,185,129,0.14); color: var(--forest); }
+    body.dark .branch-tag { color: #34D399; }
+
+    /* Filter Chips */
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      border: 1px solid var(--border); background: var(--surface-solid); color: var(--text);
+      padding: 5px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 5px; transition: all 0.15s;
+    }
+    .chip.active { background: var(--forest); color: #fff; border-color: var(--forest); }
+    .dot { width: 7px; height: 7px; border-radius: 50%; }
+
+    /* Action Buttons */
+    .btn {
+      border: none; border-radius: 12px; padding: 10px 12px; font-size: 12px; font-weight: 800;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      transition: all 0.16s;
+    }
+    .btn-gold { background: var(--gold); color: var(--forest-dark); width: 100%; }
+    .btn-gold:hover { filter: brightness(1.06); transform: translateY(-1px); }
+    .btn-gold.recording { background: var(--red); color: #fff; }
+    .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .btn-soft { background: var(--surface-solid); color: var(--text); border: 1px solid var(--border); font-size: 11.5px; padding: 8px; }
+    .btn-soft.active { background: var(--forest); color: #fff; border-color: var(--forest); }
+
+    /* Native Right Detail Sheet (Slide-in) */
+    .detail-sheet {
+      position: absolute; top: 78px; right: 14px; z-index: 25; width: 330px;
+      background: var(--surface); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--border); border-radius: 22px;
+      padding: 16px; box-shadow: var(--shadow);
+      transform: translateX(380px); transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .detail-sheet.open { transform: translateX(0); }
+    .sheet-close {
+      position: absolute; top: 12px; right: 12px; width: 28px; height: 28px; border-radius: 50%;
+      border: 1px solid var(--border); background: var(--surface-solid); color: var(--text); cursor: pointer;
+    }
+    .sheet-badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 10px; font-weight: 800; text-transform: uppercase; margin-bottom: 6px; }
+    .sheet-title { font-size: 16px; font-weight: 800; margin-bottom: 6px; padding-right: 26px; }
+    .sheet-desc { font-size: 12px; color: var(--muted); line-height: 1.45; margin-bottom: 12px; }
+    .sheet-stats {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px;
+    }
+    .stat-box { background: var(--surface-solid); border: 1px solid var(--border); border-radius: 12px; padding: 9px; }
+    .stat-box small { display: block; font-size: 10px; color: var(--muted); font-weight: 700; text-transform: uppercase; }
+    .stat-box strong { font-size: 13px; color: var(--text); }
+    .sheet-actions { display: flex; flex-direction: column; gap: 7px; }
+    .btn-forest { background: linear-gradient(135deg, var(--forest), var(--teal)); color: #fff; text-decoration: none; }
+
+    /* Search Suggestions */
+    .search-results {
+      position: absolute; top: 68px; left: 14px; z-index: 30; width: 390px; max-width: calc(100vw - 28px);
+      background: var(--surface-solid); border: 1px solid var(--border); border-radius: 16px;
+      box-shadow: var(--shadow); overflow: hidden; display: none;
+    }
+    .sr-item { padding: 10px 14px; font-size: 12.5px; cursor: pointer; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; }
+    .sr-item:hover { background: rgba(16, 185, 129, 0.12); }
+
+    /* Toast */
+    .toast {
+      position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 40;
+      background: var(--forest-dark); color: #fff; border: 1px solid var(--gold);
+      padding: 10px 18px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.35); opacity: 0; pointer-events: none; transition: opacity 0.25s;
+    }
+    .toast.show { opacity: 1; }
+
+    @media (max-width: 820px) {
+      .kpi-bar { display: none; }
+      .dock { top: auto; bottom: 12px; left: 12px; right: 12px; width: auto; max-height: 40vh; }
+      .detail-sheet { top: auto; bottom: 12px; left: 12px; right: 12px; width: auto; transform: translateY(460px); }
+      .detail-sheet.open { transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+
+  <!-- Top Native Search + KPIs -->
+  <div class="hud-top">
+    <div class="search-shell">
+      <div class="logo-pill">♻</div>
+      <input id="search-input" type="text" placeholder="Rechercher Melen, Mokolo, Bastos, HYSACAM..." oninput="onSearch(this.value)" />
+      <button class="icon-btn" title="Mode Jour / Nuit" onclick="toggleTheme()">🌓</button>
+      <button class="icon-btn" title="Vue 3D / 2D" onclick="toggle3D()">🧊</button>
+    </div>
+    <div class="kpi-bar">
+      <div class="kpi-chip"><strong id="kpi-count">11</strong><span>Points réseau</span></div>
+      <div class="kpi-chip"><strong>3</strong><span>Bennes live</span></div>
+      <div class="kpi-chip"><strong>-25 %</strong><span>Km optimisés</span></div>
+      <div class="kpi-chip"><strong>60 FPS</strong><span>WebGL 3D</span></div>
+    </div>
+  </div>
+  <div id="search-results" class="search-results"></div>
+
+  <!-- Left Native Control Dock -->
+  <div class="dock">
+    <div class="dock-head">
+      <span>Réseau Ramifié Yaoundé</span>
+      <span class="live-badge"><span class="pulse-dot"></span>GPU Live</span>
+    </div>
+
+    <!-- 3 Ramified Branches -->
+    <div class="branch-list">
+      <div class="branch-item" id="br-nord" onclick="toggleBranch('nord')">
+        <div class="branch-left">
+          <span class="branch-line" style="background:#10B981"></span>
+          <div><div class="branch-name">Branche Nord · T-012</div><div class="branch-sub">Biyem-Assi → Melen → UY1 → Mokolo</div></div>
+        </div>
+        <span class="branch-tag">🚛 Live</span>
+      </div>
+      <div class="branch-item" id="br-centre" onclick="toggleBranch('centre')">
+        <div class="branch-left">
+          <span class="branch-line" style="background:#E2B04A"></span>
+          <div><div class="branch-name">Branche Centre · T-014</div><div class="branch-sub">Kennedy → Poste → Bastos BTP → Hub</div></div>
+        </div>
+        <span class="branch-tag">🚛 Live</span>
+      </div>
+      <div class="branch-item" id="br-sud" onclick="toggleBranch('sud')">
+        <div class="branch-left">
+          <span class="branch-line" style="background:#0EA5E9"></span>
+          <div><div class="branch-name">Branche Sud · T-016</div><div class="branch-sub">Mvan BTP → Odza → Nsimeyong → Melen</div></div>
+        </div>
+        <span class="branch-tag">🚛 Live</span>
+      </div>
+    </div>
+
+    <div class="dock-head"><span>Filtrer les points</span></div>
+    <div class="chips">
+      <button class="chip active" onclick="setFilter('all', this)">Tous</button>
+      <button class="chip" onclick="setFilter('alert', this)"><span class="dot" style="background:#EF4444"></span>Dépôts</button>
+      <button class="chip" onclick="setFilter('sorting', this)"><span class="dot" style="background:#F59E0B"></span>Tri</button>
+      <button class="chip" onclick="setFilter('done', this)"><span class="dot" style="background:#10B981"></span>Propres</button>
+      <button class="chip" onclick="setFilter('btp', this)"><span class="dot" style="background:#0EA5E9"></span>BTP</button>
+      <button class="chip" onclick="setFilter('hub', this)"><span class="dot" style="background:#8B5CF6"></span>Hubs</button>
+    </div>
+
+    <button id="btn-report" class="btn btn-gold" onclick="toggleReportMode()">+ Signaler un dépôt (clic carte)</button>
+    <div class="btn-grid">
+      <button id="btn-heat" class="btn btn-soft" onclick="toggleHeatmap()">🔥 Heatmap</button>
+      <button class="btn btn-soft" onclick="rotateCam()">↻ Pivoter 3D</button>
+      <button class="btn btn-soft" onclick="fitAllBranches()">🗺️ Tout voir</button>
+      <button class="btn btn-soft" onclick="launchCoMapsTour()">🧭 CoMaps</button>
+    </div>
+  </div>
+
+  <!-- Right Native Detail Drawer -->
+  <div id="detail-sheet" class="detail-sheet">
+    <button class="sheet-close" onclick="closeSheet()">✕</button>
+    <span id="sh-badge" class="sheet-badge"></span>
+    <div id="sh-title" class="sheet-title"></div>
+    <div id="sh-desc" class="sheet-desc"></div>
+    <div class="sheet-stats">
+      <div class="stat-box"><small>Volume / Statut</small><strong id="sh-weight"></strong></div>
+      <div class="stat-box"><small>Impact MRV</small><strong id="sh-co2"></strong></div>
+    </div>
+    <div class="sheet-actions">
+      <button id="sh-osrm" class="btn btn-gold" onclick="routeRealStreets()">🛣️ Tracer itinéraire réel (OSM)</button>
+      <a id="sh-comaps" class="btn btn-forest" href="#">🧭 Guidage GPS hors ligne (CoMaps)</a>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    // 1. Points enrichis sur tout Yaoundé (11 nœuds ramifiés + Hub Valorisation Modèle Camtel)
+    let features = [
+      { id: 1, type: 'alert', branch: 'nord', title: 'Carrefour Melen — Dépôt urgent', coords: [11.4998, 3.8588], desc: 'Signalement citoyen (photo + GPS). Plastiques PET près du caniveau — priorité pluie.', weight: '~65 kg estimés', co2: '110 kg CO₂e' },
+      { id: 2, type: 'sorting', branch: 'nord', title: 'Point Pilote — Université Yaoundé I', coords: [11.5018, 3.8598], desc: '2 agents trieurs HYSACAM en poste avant passage benne. Pesée digitale active.', weight: '48 kg PET/Alu', co2: '84 kg CO₂e' },
+      { id: 3, type: 'done', branch: 'nord', title: 'Rond-Point Biyem-Assi', coords: [11.4882, 3.8415], desc: 'Zone triée, collectée et balayée. Lot vendu sous séquestre MTN MoMo.', weight: '72 kg valorisés', co2: '132 kg CO₂e' },
+      { id: 4, type: 'sorting', branch: 'nord', title: 'Marché Mokolo — Tri intensif', coords: [11.5082, 3.8732], desc: '3 agents trieurs actifs. Cartons secs et bouteilles PET réservés par recycleur.', weight: '95 kg triés', co2: '148 kg CO₂e' },
+      { id: 5, type: 'done', branch: 'nord', title: 'Carrefour Tsinga — Point propre', coords: [11.5025, 3.8842], desc: 'Collecte T-012 terminée à 08h45. Indice propreté quartier : 86/100.', weight: '54 kg valorisés', co2: '91 kg CO₂e' },
+      { id: 6, type: 'alert', branch: 'centre', title: 'Avenue Kennedy — Alerte USSD *123#', coords: [11.5198, 3.8665], desc: 'Bac 660L signalé saturé par 3 citoyens via USSD sans Internet.', weight: '~90 kg estimés', co2: '145 kg CO₂e' },
+      { id: 7, type: 'sorting', branch: 'centre', title: 'Poste Centrale / Hôtel de Ville', coords: [11.5165, 3.8620], desc: 'Point vitrine « Villes Propres » CUY. Pré-tri verre, PET et cartons bureaux.', weight: '62 kg triés', co2: '104 kg CO₂e' },
+      { id: 8, type: 'btp', branch: 'centre', title: 'Chantier BTP Bastos (Reverse Logistics)', coords: [11.5145, 3.8910], desc: 'Module Eiffage : 120 palettes bois + 1 200 parpaings creux 15 disponibles.', weight: '1,4 t réemploi', co2: '620 kg CO₂e' },
+      { id: 9, type: 'btp', branch: 'sud', title: 'Chantier BTP Mvan (Fers à béton Ø12)', coords: [11.5180, 3.8220], desc: '2,4 tonnes de fers à béton Ø12 prêtes pour retour camion mutualisé.', weight: '2,4 t acier', co2: '3,4 t CO₂e' },
+      { id: 10, type: 'sorting', branch: 'sud', title: 'Carrefour Nsimeyong — Point tri', coords: [11.4945, 3.8310], desc: 'Point de convergence Sud. Vente directe B2C citoyens ouverte jusqu’à 18h.', weight: '44 kg PET/Carton', co2: '76 kg CO₂e' },
+      { id: 11, type: 'hub', branch: 'centre', title: 'Hub Valorisation HYSACAM (Modèle Camtel)', coords: [11.5290, 3.8760], desc: 'Centre de compactage, broyage et revente B2B (NAMé, SABC, ALUCAM, PROMETAL).', weight: '12,4 t / mois', co2: '21,8 t CO₂e' }
+    ];
+
+    // 2. Réseau ramifié en 3 branches principales + sous-ramifications (convergeant vers Melen & Hub Valorisation)
+    const branches = {
+      nord: {
+        color: '#10B981', visible: true,
+        coords: [
+          [11.4882, 3.8415], [11.4935, 3.8495], [11.4998, 3.8588],
+          [11.5018, 3.8598], [11.5055, 3.8670], [11.5082, 3.8732],
+          [11.5050, 3.8790], [11.5025, 3.8842], [11.5145, 3.8910], [11.5290, 3.8760]
+        ]
+      },
+      centre: {
+        color: '#E2B04A', visible: true,
+        coords: [
+          [11.4998, 3.8588], [11.5090, 3.8602], [11.5165, 3.8620],
+          [11.5198, 3.8665], [11.5180, 3.8780], [11.5145, 3.8910], [11.5290, 3.8760]
+        ]
+      },
+      sud: {
+        color: '#0EA5E9', visible: true,
+        coords: [
+          [11.5180, 3.8220], [11.5060, 3.8265], [11.4945, 3.8310],
+          [11.4882, 3.8415], [11.4998, 3.8588], [11.5165, 3.8620], [11.5290, 3.8760]
+        ]
+      }
+    };
+
+    const STYLES = {
+      light: 'https://tiles.openfreemap.org/styles/liberty',
+      dark: 'https://tiles.openfreemap.org/styles/dark'
+    };
+
+    let currentTheme = 'light';
+    let is3D = true;
+    let heatmapOn = false;
+    let reportMode = false;
+    let activeFilter = 'all';
+    let selectedFeature = null;
+
+    const map = new maplibregl.Map({
+      container: 'map',
+      style: STYLES.light,
+      center: [11.5080, 3.8600],
+      zoom: 13.4,
+      pitch: 58,
+      bearing: -22,
+      antialias: true,
+      maxPitch: 75
+    });
+
+    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-right');
+    map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }), 'bottom-right');
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(window._tTimer);
+      window._tTimer = setTimeout(() => t.classList.remove('show'), 3200);
+    }
+
+    function toGeoJSON(list) {
+      return {
+        type: 'FeatureCollection',
+        features: list.map(f => ({
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: f.coords },
+          properties: { ...f }
+        }))
+      };
+    }
+
+    function getFiltered() {
+      return features.filter(f => {
+        if (!branches[f.branch].visible) return false;
+        if (activeFilter !== 'all' && f.type !== activeFilter) return false;
+        return true;
+      });
+    }
+
+    function addCustomLayers() {
+      // 1. Sublimer les bâtiments 3D OpenStreetMap (hauteur + dégradé selon thème)
+      const isDark = currentTheme === 'dark';
+      for (const layer of map.getStyle().layers) {
+        if (layer.type === 'fill-extrusion') {
+          map.setPaintProperty(layer.id, 'fill-extrusion-color', isDark
+            ? ['interpolate', ['linear'], ['get', 'render_height'], 0, '#1E293B', 20, '#334155', 50, '#0F766E']
+            : ['interpolate', ['linear'], ['get', 'render_height'], 0, '#E2E8F0', 18, '#CBD5E1', 45, '#94A3B8']
+          );
+          map.setPaintProperty(layer.id, 'fill-extrusion-opacity', 0.9);
+        }
+      }
+
+      // 2. Couches des 3 branches ramifiées (glow + ligne nette)
+      Object.entries(branches).forEach(([key, br]) => {
+        map.addSource(`branch-${key}`, {
+          type: 'geojson',
+          data: { type: 'Feature', geometry: { type: 'LineString', coordinates: br.coords } }
+        });
+        map.addLayer({
+          id: `branch-glow-${key}`, type: 'line', source: `branch-${key}`,
+          layout: { visibility: br.visible ? 'visible' : 'none', 'line-cap': 'round', 'line-join': 'round' },
+          paint: { 'line-color': br.color, 'line-width': 11, 'line-opacity': 0.24, 'line-blur': 4 }
+        });
+        map.addLayer({
+          id: `branch-line-${key}`, type: 'line', source: `branch-${key}`,
+          layout: { visibility: br.visible ? 'visible' : 'none', 'line-cap': 'round', 'line-join': 'round' },
+          paint: { 'line-color': br.color, 'line-width': 4, 'line-dasharray': [2.2, 1.4] }
+        });
+      });
+
+      // 3. Source itinéraire routier réel OSRM (à la demande)
+      map.addSource('osrm-route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer({
+        id: 'osrm-route-line', type: 'line', source: 'osrm-route',
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': '#FACC15', 'line-width': 6, 'line-opacity': 0.95 }
+      });
+
+      // 4. Points GPU natifs + Clustering + Heatmap (60 FPS sans lag DOM !)
+      map.addSource('eco-points', {
+        type: 'geojson',
+        data: toGeoJSON(getFiltered()),
+        cluster: true,
+        clusterMaxZoom: 12,
+        clusterRadius: 45
+      });
+
+      // Heatmap GPU des points noirs
+      map.addLayer({
+        id: 'eco-heat', type: 'heatmap', source: 'eco-points',
+        layout: { visibility: heatmapOn ? 'visible' : 'none' },
+        paint: {
+          'heatmap-weight': ['match', ['get', 'type'], 'alert', 1.0, 'sorting', 0.65, 0.3],
+          'heatmap-intensity': 1.4,
+          'heatmap-radius': 42,
+          'heatmap-opacity': 0.78,
+          'heatmap-color': [
+            'interpolate', ['linear'], ['heatmap-density'],
+            0, 'rgba(16,185,129,0)',
+            0.25, 'rgba(16,185,129,0.5)',
+            0.55, 'rgba(245,158,11,0.75)',
+            0.85, 'rgba(239,68,68,0.95)'
+          ]
+        }
+      });
+
+      // Clusters
+      map.addLayer({
+        id: 'clusters', type: 'circle', source: 'eco-points', filter: ['has', 'point_count'],
+        paint: { 'circle-color': '#114B36', 'circle-radius': 20, 'circle-stroke-width': 3, 'circle-stroke-color': '#E2B04A' }
+      });
+      map.addLayer({
+        id: 'cluster-count', type: 'symbol', source: 'eco-points', filter: ['has', 'point_count'],
+        layout: { 'text-field': '{point_count_abbreviated}', 'text-size': 13, 'text-font': ['Noto Sans Bold'] },
+        paint: { 'text-color': '#FFFFFF' }
+      });
+
+      // Halo externe GPU sur points non-clusterisés
+      map.addLayer({
+        id: 'points-halo', type: 'circle', source: 'eco-points', filter: ['!', ['has', 'point_count']],
+        paint: {
+          'circle-radius': ['match', ['get', 'type'], 'alert', 19, 'hub', 21, 14],
+          'circle-color': ['match', ['get', 'type'],
+            'alert', '#EF4444', 'sorting', '#F59E0B', 'done', '#10B981', 'btp', '#0EA5E9', 'hub', '#8B5CF6', '#10B981'],
+          'circle-opacity': 0.25
+        }
+      });
+
+      // Point principal net GPU
+      map.addLayer({
+        id: 'points-core', type: 'circle', source: 'eco-points', filter: ['!', ['has', 'point_count']],
+        paint: {
+          'circle-radius': ['match', ['get', 'type'], 'hub', 11, 'alert', 9.5, 8.5],
+          'circle-color': ['match', ['get', 'type'],
+            'alert', '#EF4444', 'sorting', '#F59E0B', 'done', '#10B981', 'btp', '#0EA5E9', 'hub', '#8B5CF6', '#10B981'],
+          'circle-stroke-width': 2.8,
+          'circle-stroke-color': '#FFFFFF'
+        }
+      });
+
+      // 5. 3 Camions HYSACAM animés en temps réel (GPU WebGL)
+      map.addSource('trucks', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer({
+        id: 'trucks-glow', type: 'circle', source: 'trucks',
+        paint: { 'circle-radius': 14, 'circle-color': '#E2B04A', 'circle-opacity': 0.35 }
+      });
+      map.addLayer({
+        id: 'trucks-core', type: 'circle', source: 'trucks',
+        paint: { 'circle-radius': 7, 'circle-color': '#0B3526', 'circle-stroke-width': 3, 'circle-stroke-color': '#E2B04A' }
+      });
+
+      // Clic natif sur un point GPU
+      map.on('click', 'points-core', (e) => {
+        if (reportMode) return;
+        const p = e.features[0].properties;
+        const coords = e.features[0].geometry.coordinates.slice();
+        openSheet({ ...p, coords });
+        map.flyTo({ center: coords, zoom: 15.2, pitch: 62, duration: 900 });
+      });
+      map.on('mouseenter', 'points-core', () => map.getCanvas().style.cursor = 'pointer');
+      map.on('mouseleave', 'points-core', () => map.getCanvas().style.cursor = reportMode ? 'crosshair' : '');
+    }
+
+    // Animation 60 FPS des 3 camions HYSACAM le long des 3 branches ramifiées
+    let animT = 0;
+    function interpLine(coords, t) {
+      const segs = coords.length - 1;
+      const pos = (t % 1) * segs;
+      const idx = Math.floor(pos);
+      const frac = pos - idx;
+      const a = coords[idx], b = coords[Math.min(idx + 1, segs)];
+      return [a[0] + (b[0] - a[0]) * frac, a[1] + (b[1] - a[1]) * frac];
+    }
+    function animateTrucks() {
+      animT += 0.00055;
+      if (map.getSource('trucks')) {
+        const truckFeats = [];
+        Object.entries(branches).forEach(([k, br], i) => {
+          if (!br.visible) return;
+          truckFeats.push({
+            type: 'Feature',
+            geometry: { type: 'Point', coordinates: interpLine(br.coords, animT + i * 0.33) },
+            properties: { id: k }
+          });
+        });
+        map.getSource('trucks').setData({ type: 'FeatureCollection', features: truckFeats });
+      }
+      requestAnimationFrame(animateTrucks);
+    }
+
+    map.on('style.load', () => { addCustomLayers(); });
+    map.on('load', () => {
+      animateTrucks();
+      showToast('Réseau 3D Ramifié Yaoundé (3 branches + 3 bennes live) prêt !');
+    });
+
+    function refreshPoints() {
+      const list = getFiltered();
+      document.getElementById('kpi-count').textContent = list.length;
+      if (map.getSource('eco-points')) map.getSource('eco-points').setData(toGeoJSON(list));
+    }
+
+    function toggleBranch(key) {
+      branches[key].visible = !branches[key].visible;
+      document.getElementById('br-' + key).classList.toggle('off', !branches[key].visible);
+      const vis = branches[key].visible ? 'visible' : 'none';
+      map.setLayoutProperty(`branch-glow-${key}`, 'visibility', vis);
+      map.setLayoutProperty(`branch-line-${key}`, 'visibility', vis);
+      refreshPoints();
+    }
+
+    function setFilter(type, btn) {
+      activeFilter = type;
+      document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+      btn.classList.add('active');
+      refreshPoints();
+    }
+
+    function toggleTheme() {
+      currentTheme = currentTheme === 'light' ? 'dark' : 'light';
+      document.body.classList.toggle('dark', currentTheme === 'dark');
+      map.setStyle(STYLES[currentTheme]);
+      showToast(currentTheme === 'dark' ? 'Mode Nuit Smart-City activé' : 'Mode Jour Éco-Responsable activé');
+    }
+
+    function toggle3D() {
+      is3D = !is3D;
+      map.easeTo({ pitch: is3D ? 58 : 0, bearing: is3D ? -22 : 0, duration: 750 });
+    }
+
+    function rotateCam() {
+      map.easeTo({ bearing: map.getBearing() + 45, duration: 650 });
+    }
+
+    function toggleHeatmap() {
+      heatmapOn = !heatmapOn;
+      document.getElementById('btn-heat').classList.toggle('active', heatmapOn);
+      map.setLayoutProperty('eco-heat', 'visibility', heatmapOn ? 'visible' : 'none');
+      showToast(heatmapOn ? 'Carte thermique des points noirs activée' : 'Carte thermique masquée');
+    }
+
+    function fitAllBranches() {
+      map.flyTo({ center: [11.5080, 3.8600], zoom: 12.8, pitch: 56, bearing: -20, duration: 1000 });
+    }
+
+    function openSheet(pt) {
+      selectedFeature = pt;
+      const styles = {
+        alert: ['#FEE2E2', '#B91C1C', 'Dépôt signalé'],
+        sorting: ['#FEF3C7', '#B45309', 'Tri en cours'],
+        done: ['#DCFCE7', '#114B36', 'Collecté & Propre'],
+        btp: ['#E0F2FE', '#0369A1', 'Surplus BTP Eiffage'],
+        hub: ['#EDE9FE', '#6D28D9', 'Hub Valorisation Camtel']
+      };
+      const [bg, col, lbl] = styles[pt.type] || styles.done;
+      const b = document.getElementById('sh-badge');
+      b.style.background = bg; b.style.color = col; b.textContent = lbl;
+      document.getElementById('sh-title').textContent = pt.title;
+      document.getElementById('sh-desc').textContent = pt.desc;
+      document.getElementById('sh-weight').textContent = pt.weight;
+      document.getElementById('sh-co2').textContent = pt.co2;
+      const [lng, lat] = pt.coords;
+      const cmUri = `cm://route?v=1&sll=3.8598,11.5018&dll=${lat.toFixed(6)},${lng.toFixed(6)}&daddr=${encodeURIComponent(pt.title)}&type=vehicle&appname=EcoResponsable`;
+      const geoFb = `geo:${lat.toFixed(6)},${lng.toFixed(6)}?q=${lat.toFixed(6)},${lng.toFixed(6)}(${encodeURIComponent(pt.title)})`;
+      const link = document.getElementById('sh-comaps');
+      link.href = cmUri;
+      link.onclick = (e) => {
+        e.preventDefault();
+        showToast('Lancement CoMaps GPS (cm://route)...');
+        const t0 = Date.now();
+        window.location.href = cmUri;
+        setTimeout(() => { if (Date.now() - t0 < 1400) window.location.href = geoFb; }, 850);
+      };
+      document.getElementById('detail-sheet').classList.add('open');
+    }
+
+    function closeSheet() { document.getElementById('detail-sheet').classList.remove('open'); }
+
+    // Vrai routage routier OpenStreetMap via OSRM public (gratuit, sans clé API)
+    async function routeRealStreets() {
+      if (!selectedFeature) return;
+      const [lng, lat] = selectedFeature.coords;
+      showToast('Calcul du vrai itinéraire routier OpenStreetMap (OSRM)...');
+      try {
+        const res = await fetch(`https://router.project-osrm.org/route/v1/driving/11.5018,3.8598;${lng},${lat}?overview=full&geometries=geojson`);
+        const json = await res.json();
+        if (json.routes && json.routes[0]) {
+          const r = json.routes[0];
+          map.getSource('osrm-route').setData({ type: 'Feature', geometry: r.geometry });
+          showToast(`Itinéraire réel tracé : ${(r.distance / 1000).toFixed(1)} km · ${Math.round(r.duration / 60)} min`);
+        }
+      } catch {
+        showToast('OSRM indisponible — utilisez CoMaps hors ligne !');
+      }
+    }
+
+    function launchCoMapsTour() {
+      const uri = 'cm://route?v=1&sll=3.8415,11.4882&dll=3.8760,11.5290&daddr=Hub%20Valorisation%20HYSACAM&type=vehicle&appname=EcoResponsable';
+      window.location.href = uri;
+      showToast('Navigation tournée HYSACAM lancée vers CoMaps');
+    }
+
+    function onSearch(q) {
+      const box = document.getElementById('search-results');
+      const v = q.trim().toLowerCase();
+      if (!v) { box.style.display = 'none'; return; }
+      const hits = features.filter(f => f.title.toLowerCase().includes(v) || f.desc.toLowerCase().includes(v));
+      if (!hits.length) { box.style.display = 'none'; return; }
+      box.innerHTML = hits.map(h => `<div class="sr-item" onclick="jumpTo(${h.id})"><strong>${h.title}</strong><span style="color:var(--muted)">${h.weight}</span></div>`).join('');
+      box.style.display = 'block';
+    }
+
+    function jumpTo(id) {
+      const pt = features.find(f => f.id === id);
+      document.getElementById('search-results').style.display = 'none';
+      if (!pt) return;
+      openSheet(pt);
+      map.flyTo({ center: pt.coords, zoom: 15.4, pitch: 62, duration: 1000 });
+    }
+
+    function toggleReportMode() {
+      reportMode = !reportMode;
+      const btn = document.getElementById('btn-report');
+      btn.classList.toggle('recording', reportMode);
+      btn.textContent = reportMode ? '📍 Cliquez sur la carte (Annuler)' : '+ Signaler un dépôt (clic carte)';
+      map.getCanvas().style.cursor = reportMode ? 'crosshair' : '';
+      if (reportMode) showToast('Cliquez n’importe où sur Yaoundé pour poser un signalement !');
+    }
+
+    map.on('click', (e) => {
+      if (!reportMode) return;
+      const pt = {
+        id: Date.now(), type: 'alert', branch: 'nord',
+        title: 'Nouveau signalement citoyen',
+        coords: [e.lngLat.lng, e.lngLat.lat],
+        desc: `Signalement géo-localisé (${e.lngLat.lat.toFixed(4)}, ${e.lngLat.lng.toFixed(4)}) synchronisé en temps réel vers HYSACAM.`,
+        weight: '~45 kg estimés', co2: '78 kg CO₂e'
+      };
+      features.unshift(pt);
+      toggleReportMode();
+      refreshPoints();
+      openSheet(pt);
+      showToast('Signalement ajouté sur le réseau 3D GPU !');
+    });
+  </script>
+</body>
+</html>

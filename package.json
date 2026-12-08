@@ -1,0 +1,13 @@
+{
+  "name": "eco-desktop-backoffice",
+  "version": "1.0.0",
+  "description": "Éco-Responsable — Back-Office Desktop & Web HYSACAM / Mairie (Carte 3D, Appwrite, 60 écrans)",
+  "main": "electron/main.js",
+  "scripts": {
+    "build": "mkdir -p dist && cp -r public/* dist/",
+    "validate": "test -f public/index.html && test -f public/map3d.html && node --check electron/main.js"
+  },
+  "devDependencies": {
+    "electron": "^32.0.0"
+  }
+}

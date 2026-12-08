@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Éco-Responsable — Back-Office Supervision HYSACAM & Mairie</title>
+  <script src="https://cdn.jsdelivr.net/npm/appwrite@16.0.2"></script>
+  <style>
+    :root { --g:#114B36; --g2:#0B3123; --gold:#E2B04A; --cream:#FAF9F5; --ink:#12241C; --muted:#5B6D65; --line:#E1E7E4; }
+    * { box-sizing:border-box; margin:0; padding:0; font-family:Inter,system-ui,sans-serif; }
+    body { background:var(--cream); color:var(--ink); display:grid; grid-template-columns:250px 1fr; min-height:100vh; }
+    @media(max-width:900px){ body { grid-template-columns:1fr; } aside { display:none; } }
+    aside { background:var(--g2); color:#fff; padding:20px 14px; display:flex; flex-direction:column; gap:6px; }
+    .logo { font-size:17px; font-weight:800; color:var(--gold); padding:6px 10px 16px; border-bottom:1px solid rgba(255,255,255,.12); margin-bottom:8px; }
+    .nav-btn { text-align:left; background:transparent; color:#d4e5dd; border:none; padding:11px 12px; border-radius:10px; cursor:pointer; font-size:13px; font-weight:600; }
+    .nav-btn.active, .nav-btn:hover { background:var(--g); color:#fff; border-left:3px solid var(--gold); }
+    .aw-box { margin-top:auto; background:rgba(255,255,255,.07); padding:12px; border-radius:12px; font-size:11px; color:#c8ddd3; line-height:1.5; }
+    main { display:flex; flex-direction:column; min-width:0; }
+    header { background:#fff; border-bottom:1px solid var(--line); padding:14px 22px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; }
+    .kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; padding:18px 22px 0; }
+    @media(max-width:780px){ .kpis { grid-template-columns:repeat(2,1fr); } }
+    .kpi { background:#fff; border:1px solid var(--line); border-radius:14px; padding:14px; }
+    .kpi small { color:var(--muted); font-size:12px; }
+    .kpi strong { display:block; font-size:22px; color:var(--g); margin-top:4px; }
+    .content { padding:18px 22px 26px; flex:1; }
+    .map-frame { width:100%; height:72vh; border:1px solid var(--line); border-radius:16px; overflow:hidden; background:#0d1f18; }
+    .panel { background:#fff; border:1px solid var(--line); border-radius:16px; padding:18px; }
+    table { width:100%; border-collapse:collapse; margin-top:12px; font-size:13px; }
+    th, td { text-align:left; padding:10px; border-bottom:1px solid var(--line); }
+    th { color:var(--muted); font-weight:700; font-size:12px; }
+    .pill { display:inline-block; padding:3px 9px; border-radius:99px; font-size:11px; font-weight:700; background:#e6f4ee; color:var(--g); }
+    .pill.warn { background:#fef3d6; color:#925f00; }
+    .pill.crit { background:#fee2e2; color:#991b1b; }
+    .screens { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:8px; margin-top:12px; }
+    .scr { background:var(--cream); border:1px solid var(--line); padding:9px 11px; border-radius:9px; font-size:12px; }
+  </style>
+</head>
+<body>
+  <aside>
+    <div class="logo">🌿 ÉCO-RESPONSABLE<div style="font-size:11px;color:#b8d5c7;font-weight:500">Back-Office HYSACAM & Mairie</div></div>
+    <button class="nav-btn active" onclick="showTab('map',this)">🗺️ Carte 3D Ramifiée Live</button>
+    <button class="nav-btn" onclick="showTab('incidents',this)">🚨 Signalements Citoyens</button>
+    <button class="nav-btn" onclick="showTab('fleet',this)">🚛 Flotte & 3 Branches</button>
+    <button class="nav-btn" onclick="showTab('mrv',this)">🌍 Impact MRV & Finances</button>
+    <button class="nav-btn" onclick="showTab('screens',this)">🧩 60 Écrans Back-Office</button>
+    <div class="aw-box">
+      <strong>Appwrite Kernel Forge</strong><br/>
+      <code>appwrite.kernelforge.codes</code><br/>
+      Projet : <code>6b0e8422001e741bee56</code><br/>
+      Statut : <span id="awState">Connexion...</span>
+    </div>
+  </aside>
+
+  <main>
+    <header>
+      <div><strong>Centre de Supervision Yaoundé — Pilote An 1 (1 arrondissement · 5 points)</strong></div>
+      <div style="font-size:12px;color:var(--muted)">Budget pilote : <strong>4 800 000 FCFA</strong> · 3G/4G + USSD *123# + CoMaps</div>
+    </header>
+
+    <section class="kpis">
+      <div class="kpi"><small>Bennes Actives (60 FPS)</small><strong>3 / 3</strong></div>
+      <div class="kpi"><small>Signalements Traités (SLA)</small><strong>94,2 %</strong></div>
+      <div class="kpi"><small>Tonnage Détourné (Hub)</small><strong>42,8 t</strong></div>
+      <div class="kpi"><small>CO₂ Évité (MRV)</small><strong>76,4 t CO₂e</strong></div>
+    </section>
+
+    <section class="content">
+      <div id="tab-map">
+        <iframe class="map-frame" src="/map3d.html" title="Carte 3D Isométrique Ramifiée Yaoundé"></iframe>
+      </div>
+
+      <div id="tab-incidents" style="display:none" class="panel">
+        <h2>Signalements Citoyens Temps Réel (Appwrite + USSD *123#)</h2>
+        <table>
+          <thead><tr><th>Réf</th><th>Quartier / Branche</th><th>Type</th><th>Canal</th><th>Remplissage</th><th>Statut</th></tr></thead>
+          <tbody id="incRows"></tbody>
+        </table>
+      </div>
+
+      <div id="tab-fleet" style="display:none" class="panel">
+        <h2>Flotte HYSACAM — 3 Branches Ramifiées vers Hub Valorisation (Modèle Camtel)</h2>
+        <table>
+          <thead><tr><th>Branche</th><th>Benne</th><th>Itinéraire</th><th>Charge</th><th>Guidage GPS</th></tr></thead>
+          <tbody>
+            <tr><td><b>T-012 Nord</b></td><td>HYS-104</td><td>Bastos → Etoudi → Nlongkak → Hub Valorisation</td><td>68 %</td><td><a href="cm://route?sll=3.892,11.511&dll=3.854,11.521&type=vehicle">Ouvrir CoMaps</a></td></tr>
+            <tr><td><b>T-014 Centre</b></td><td>HYS-209</td><td>Mokolo → Warda → Centre-Ville → Hub Valorisation</td><td>84 %</td><td><a href="cm://route?sll=3.874,11.498&dll=3.854,11.521&type=vehicle">Ouvrir CoMaps</a></td></tr>
+            <tr><td><b>T-016 Sud</b></td><td>HYS-312</td><td>Ngoa-Ekellé → Melen → Biyem-Assi → Mvan → Hub</td><td>75 %</td><td><a href="cm://route?sll=3.860,11.498&dll=3.854,11.521&type=vehicle">Ouvrir CoMaps</a></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div id="tab-mrv" style="display:none" class="panel">
+        <h2>Pilotage MRV Carbone & Économie Circulaire</h2>
+        <p style="color:var(--muted);margin-top:8px;line-height:1.6">
+          Modèle d'implémentation pilote Yaoundé : <strong>4 800 000 FCFA (7 320 €)</strong> soit 0,032 % du budget annuel propreté de Yaoundé (~15 Mds FCFA/an), avec retour sur investissement estimé à 3–6 mois via l'optimisation carburant et la valorisation matière au Hub HYSACAM.
+        </p>
+      </div>
+
+      <div id="tab-screens" style="display:none" class="panel">
+        <h2>Catalogue des 60 Écrans Back-Office & Mairie</h2>
+        <div class="screens" id="scrList"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const DEFAULT_INC = [
+      { ref:'#ECO-104', dist:'Carrefour Melen (T-016)', type:'Débordement bac', ch:'App 4G', fill:'95%', st:'CRITIQUE' },
+      { ref:'#ECO-105', dist:'Marché Mokolo (T-014)', type:'Dépôt sauvage', ch:'USSD *123#', fill:'88%', st:'EN COURS' },
+      { ref:'#ECO-106', dist:'Nlongkak (T-012)', type:'Caniveau bouché', ch:'App 4G', fill:'70%', st:'ASSIGNÉ' },
+      { ref:'#ECO-107', dist:'Biyem-Assi (T-016)', type:'Bac plein', ch:'USSD *123#', fill:'92%', st:'CRITIQUE' },
+    ];
+
+    function showTab(id, btn) {
+      ['map','incidents','fleet','mrv','screens'].forEach(t => document.getElementById('tab-'+t).style.display = t===id ? 'block' : 'none');
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+    }
+
+    async function init() {
+      let rows = DEFAULT_INC;
+      try {
+        const client = new Appwrite.Client().setEndpoint('https://appwrite.kernelforge.codes/v1').setProject('6b0e8422001e741bee56');
+        const db = new Appwrite.Databases(client);
+        const res = await db.listDocuments('eco_db', 'incidents');
+        if (res.documents && res.documents.length) {
+          rows = res.documents.map(d => ({ ref: d.$id.slice(0,8), dist: d.district, type: d.category, ch: d.channel, fill: (d.fillPercent||80)+'%', st: d.status }));
+        }
+        document.getElementById('awState').textContent = 'Connecté (Live)';
+      } catch (e) {
+        document.getElementById('awState').textContent = 'Prêt (Mode Démo)';
+      }
+      document.getElementById('incRows').innerHTML = rows.map(r => `
+        <tr><td><b>${r.ref}</b></td><td>${r.dist}</td><td>${r.type}</td><td>${r.ch}</td><td>${r.fill}</td>
+        <td><span class="pill ${r.st==='CRITIQUE'?'crit':r.st==='EN COURS'?'warn':''}">${r.st}</span></td></tr>`).join('');
+
+      document.getElementById('scrList').innerHTML = Array.from({length:60}, (_,i) => `<div class="scr"><b>BO · ${String(i+1).padStart(2,'0')}</b> Module Supervision #${i+1}</div>`).join('');
+    }
+    init();
+  </script>
+</body>
+</html>
