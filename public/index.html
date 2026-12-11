@@ -3,138 +3,239 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Éco-Responsable — Back-Office Supervision HYSACAM & Mairie</title>
+  <title>Éco-Responsable — Back-office HYSACAM (Vue d'ensemble)</title>
   <script src="https://cdn.jsdelivr.net/npm/appwrite@16.0.2"></script>
   <style>
-    :root { --g:#114B36; --g2:#0B3123; --gold:#E2B04A; --cream:#FAF9F5; --ink:#12241C; --muted:#5B6D65; --line:#E1E7E4; }
-    * { box-sizing:border-box; margin:0; padding:0; font-family:Inter,system-ui,sans-serif; }
-    body { background:var(--cream); color:var(--ink); display:grid; grid-template-columns:250px 1fr; min-height:100vh; }
-    @media(max-width:900px){ body { grid-template-columns:1fr; } aside { display:none; } }
-    aside { background:var(--g2); color:#fff; padding:20px 14px; display:flex; flex-direction:column; gap:6px; }
-    .logo { font-size:17px; font-weight:800; color:var(--gold); padding:6px 10px 16px; border-bottom:1px solid rgba(255,255,255,.12); margin-bottom:8px; }
-    .nav-btn { text-align:left; background:transparent; color:#d4e5dd; border:none; padding:11px 12px; border-radius:10px; cursor:pointer; font-size:13px; font-weight:600; }
-    .nav-btn.active, .nav-btn:hover { background:var(--g); color:#fff; border-left:3px solid var(--gold); }
-    .aw-box { margin-top:auto; background:rgba(255,255,255,.07); padding:12px; border-radius:12px; font-size:11px; color:#c8ddd3; line-height:1.5; }
+    :root { --sb:#103828; --sb-act:#1A503A; --bg:#F6F8F5; --white:#FFFFFF; --g:#12593C; --gold:#DDA63A; --gold-bg:#FDF8E7; --ink:#142820; --muted:#64756D; --line:#E5EBE7; }
+    * { box-sizing:border-box; margin:0; padding:0; font-family:Inter,system-ui,-apple-system,sans-serif; }
+    body { background:var(--bg); color:var(--ink); display:grid; grid-template-columns:242px 1fr; min-height:100vh; }
+    @media(max-width:960px){ body { grid-template-columns:1fr; } aside { display:none; } }
+
+    /* Pixel-perfect Figma 9:138 Dark Forest Sidebar */
+    aside { background:var(--sb); color:#fff; padding:20px 14px 16px; display:flex; flex-direction:column; }
+    .sb-brand { display:flex; align-items:center; gap:10px; padding:4px 8px 18px; }
+    .sb-brand img { width:34px; height:34px; border-radius:50%; background:#fff; padding:2px; }
+    .sb-brand strong { display:block; font-size:15px; font-weight:800; color:#fff; }
+    .sb-brand small { font-size:11px; color:#8FB2A1; }
+    .sb-sec { font-size:10.5px; letter-spacing:.8px; color:#779A89; font-weight:700; padding:10px 10px 8px; text-transform:uppercase; }
+    .sb-item { display:flex; align-items:center; justify-content:space-between; width:100%; background:transparent; border:none; color:#C6DAD0; padding:10px 12px; border-radius:10px; font-size:13.5px; font-weight:500; cursor:pointer; text-align:left; margin-bottom:2px; }
+    .sb-item.active { background:var(--sb-act); color:#fff; font-weight:700; }
+    .sb-item:hover:not(.active) { background:rgba(255,255,255,.06); color:#fff; }
+    .sb-badge { font-size:11px; font-weight:800; color:var(--gold); }
+    .sb-profile { margin-top:auto; background:rgba(255,255,255,.07); border-radius:14px; padding:12px; display:flex; align-items:center; gap:10px; }
+    .avatar { width:36px; height:36px; border-radius:50%; background:var(--gold); color:#142820; font-weight:800; font-size:13px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+    .sb-profile b { display:block; font-size:12.5px; color:#fff; line-height:1.25; }
+    .sb-profile small { font-size:11px; color:#9BB8AA; }
+
+    /* Top Header (Figma 9:138) */
     main { display:flex; flex-direction:column; min-width:0; }
-    header { background:#fff; border-bottom:1px solid var(--line); padding:14px 22px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; }
-    .kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; padding:18px 22px 0; }
-    @media(max-width:780px){ .kpis { grid-template-columns:repeat(2,1fr); } }
-    .kpi { background:#fff; border:1px solid var(--line); border-radius:14px; padding:14px; }
-    .kpi small { color:var(--muted); font-size:12px; }
-    .kpi strong { display:block; font-size:22px; color:var(--g); margin-top:4px; }
-    .content { padding:18px 22px 26px; flex:1; }
-    .map-frame { width:100%; height:72vh; border:1px solid var(--line); border-radius:16px; overflow:hidden; background:#0d1f18; }
-    .panel { background:#fff; border:1px solid var(--line); border-radius:16px; padding:18px; }
-    table { width:100%; border-collapse:collapse; margin-top:12px; font-size:13px; }
-    th, td { text-align:left; padding:10px; border-bottom:1px solid var(--line); }
-    th { color:var(--muted); font-weight:700; font-size:12px; }
-    .pill { display:inline-block; padding:3px 9px; border-radius:99px; font-size:11px; font-weight:700; background:#e6f4ee; color:var(--g); }
-    .pill.warn { background:#fef3d6; color:#925f00; }
-    .pill.crit { background:#fee2e2; color:#991b1b; }
-    .screens { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:8px; margin-top:12px; }
-    .scr { background:var(--cream); border:1px solid var(--line); padding:9px 11px; border-radius:9px; font-size:12px; }
+    header { background:var(--white); border-bottom:1px solid var(--line); padding:14px 28px; display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; }
+    header h1 { font-size:21px; font-weight:800; color:var(--ink); }
+    header p { font-size:12px; color:var(--muted); margin-top:2px; }
+    .top-right { display:flex; align-items:center; gap:14px; }
+    .top-search { background:#EEF3EF; border:none; border-radius:10px; padding:9px 14px; width:230px; font-size:13px; color:var(--ink); outline:none; }
+    .bell { width:36px; height:36px; border-radius:50%; background:#EEF3EF; display:flex; align-items:center; justify-content:center; font-size:15px; }
+    .date-box { text-align:right; font-size:11.5px; color:var(--muted); line-height:1.35; }
+    .date-box b { color:var(--ink); }
+
+    .wrap { padding:22px 28px 28px; display:flex; flex-direction:column; gap:20px; }
+
+    /* 4 Signature KPI Cards (Exact Figma 9:138) */
+    .kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; }
+    @media(max-width:1040px){ .kpis { grid-template-columns:repeat(2,1fr); } }
+    .kpi { background:var(--white); border:1px solid var(--line); border-radius:18px; padding:18px 20px; display:flex; flex-direction:column; gap:8px; }
+    .kpi-top { display:flex; justify-content:space-between; align-items:center; font-size:11px; font-weight:700; letter-spacing:.5px; color:var(--muted); text-transform:uppercase; }
+    .kpi-val { font-size:28px; font-weight:800; color:var(--ink); }
+    .kpi-pill { display:inline-block; font-size:11px; font-weight:700; padding:4px 10px; border-radius:99px; width:fit-content; }
+    .pill-red { background:#FDE8E8; color:#B42318; }
+    .pill-green { background:#E6F4EC; color:#157347; }
+    .pill-gold { background:#FEF2D6; color:#8A5D00; }
+    .kpi.dark { background:linear-gradient(125deg,#103D2B 0%,#156142 100%); border-color:#103D2B; color:#fff; }
+    .kpi.dark .kpi-top { color:#B9D4C7; }
+    .kpi.dark .kpi-val { color:var(--gold); }
+    .kpi.gold { background:var(--gold-bg); border:1.5px solid #E9C77B; }
+
+    /* 2-Column Middle Grid: Live VPS 3D Map + 7-Day Bar Chart (Exact Figma 9:138) */
+    .mid { display:grid; grid-template-columns:1.55fr 1fr; gap:18px; }
+    @media(max-width:1040px){ .mid { grid-template-columns:1fr; } }
+    .card { background:var(--white); border:1px solid var(--line); border-radius:18px; padding:18px 20px; }
+    .card-h { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }
+    .card-h h2 { font-size:16px; font-weight:800; color:var(--ink); }
+    .card-h a { font-size:12.5px; font-weight:700; color:#16794F; text-decoration:none; }
+    .map-embed { width:100%; height:310px; border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+    .legend { display:flex; gap:8px; margin-top:12px; }
+
+    /* Bar chart Signalements 7 derniers jours */
+    .bars { height:270px; display:grid; grid-template-columns:repeat(7,1fr); gap:12px; align-items:end; padding-top:20px; }
+    .bar-col { display:flex; flex-direction:column; align-items:center; gap:6px; height:100%; justify-content:flex-end; }
+    .bar-num { font-size:11.5px; font-weight:700; color:var(--ink); }
+    .bar-fill { width:100%; max-width:34px; border-radius:10px 10px 4px 4px; background:linear-gradient(180deg,#1F8A5B 0%,#5AB98C 100%); }
+    .bar-day { font-size:11.5px; color:var(--muted); }
+
+    /* Table Derniers signalements (Exact Figma 9:138) */
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    thead tr { background:#EAF2EC; }
+    th { text-align:left; padding:10px 14px; font-size:11px; font-weight:700; color:var(--muted); letter-spacing:.4px; text-transform:uppercase; }
+    td { padding:12px 14px; border-bottom:1px solid var(--line); color:var(--ink); }
+    .st-new { background:#E0EEFF; color:#1D4ED8; }
+    .st-qual { background:#FEF3C7; color:#92400E; }
+    .st-run { background:#E6F4EC; color:#157347; }
   </style>
 </head>
 <body>
   <aside>
-    <div class="logo">🌿 ÉCO-RESPONSABLE<div style="font-size:11px;color:#b8d5c7;font-weight:500">Back-Office HYSACAM & Mairie</div></div>
-    <button class="nav-btn active" onclick="showTab('map',this)">🗺️ Carte 3D Ramifiée Live</button>
-    <button class="nav-btn" onclick="showTab('incidents',this)">🚨 Signalements Citoyens</button>
-    <button class="nav-btn" onclick="showTab('fleet',this)">🚛 Flotte & 3 Branches</button>
-    <button class="nav-btn" onclick="showTab('mrv',this)">🌍 Impact MRV & Finances</button>
-    <button class="nav-btn" onclick="showTab('screens',this)">🧩 60 Écrans Back-Office</button>
-    <div class="aw-box">
-      <strong>Appwrite Kernel Forge</strong><br/>
-      <code>appwrite.kernelforge.codes</code><br/>
-      Projet : <code>6b0e8422001e741bee56</code><br/>
-      Statut : <span id="awState">Connexion...</span>
+    <div class="sb-brand">
+      <img src="/logo_eco_figma.png" alt="Éco-Responsable" />
+      <div><strong>Éco-Responsable</strong><small>Back-office HYSACAM</small></div>
+    </div>
+    <div class="sb-sec">Navigation</div>
+    <button class="sb-item active" onclick="focusSec('overview',this)"><span>📊 Vue d’ensemble</span></button>
+    <button class="sb-item" onclick="focusSec('table',this)"><span>⚠️ Signalements</span><span class="sb-badge">12</span></button>
+    <button class="sb-item" onclick="focusSec('table',this)"><span>✅ Qualification</span></button>
+    <button class="sb-item" onclick="focusSec('map',this)"><span>🧭 Planifier les tournées</span></button>
+    <button class="sb-item" onclick="focusSec('map',this)"><span>🚛 Flotte et équipes</span></button>
+    <button class="sb-item" onclick="focusSec('overview',this)"><span>🌿 Valorisation</span></button>
+    <button class="sb-item" onclick="focusSec('overview',this)"><span>🌍 Impact et MRV</span></button>
+    <button class="sb-item" onclick="focusSec('overview',this)"><span>📄 Rapports</span></button>
+    <button class="sb-item" onclick="focusSec('table',this)"><span>🔔 Alertes</span><span class="sb-badge">3</span></button>
+    <button class="sb-item" onclick="focusSec('overview',this)"><span>⚙️ Administration</span></button>
+
+    <div class="sb-profile">
+      <div class="avatar">DO</div>
+      <div><b>Direction des Opérations</b><small>HYSACAM · Yaoundé</small></div>
     </div>
   </aside>
 
   <main>
     <header>
-      <div><strong>Centre de Supervision Yaoundé — Pilote An 1 (1 arrondissement · 5 points)</strong></div>
-      <div style="font-size:12px;color:var(--muted)">Budget pilote : <strong>4 800 000 FCFA</strong> · 3G/4G + USSD *123# + CoMaps</div>
+      <div>
+        <h1>Vue d’ensemble</h1>
+        <p id="awState">Yaoundé · 1er arrondissement pilote · Connecté Appwrite &amp; Maps VPS</p>
+      </div>
+      <div class="top-right">
+        <input class="top-search" placeholder="Rechercher une référence..." oninput="filterRows(this.value)" />
+        <div class="bell">🔔</div>
+        <div class="date-box"><b>FR / EN</b><br/>Yaoundé · Live</div>
+      </div>
     </header>
 
-    <section class="kpis">
-      <div class="kpi"><small>Bennes Actives (60 FPS)</small><strong>3 / 3</strong></div>
-      <div class="kpi"><small>Signalements Traités (SLA)</small><strong>94,2 %</strong></div>
-      <div class="kpi"><small>Tonnage Détourné (Hub)</small><strong>42,8 t</strong></div>
-      <div class="kpi"><small>CO₂ Évité (MRV)</small><strong>76,4 t CO₂e</strong></div>
-    </section>
+    <div class="wrap">
+      <section class="kpis">
+        <div class="kpi">
+          <div class="kpi-top"><span>Signalements ouverts</span><span>⚠️</span></div>
+          <div class="kpi-val">48</div>
+          <span class="kpi-pill pill-red">▲ 12 % vs semaine dernière</span>
+        </div>
+        <div class="kpi">
+          <div class="kpi-top"><span>Prise en charge moyenne</span><span>🚛</span></div>
+          <div class="kpi-val">3 h 12</div>
+          <span class="kpi-pill pill-green">▼ 18 min · en amélioration</span>
+        </div>
+        <div class="kpi dark">
+          <div class="kpi-top"><span>Matières valorisées</span><span>⚖️</span></div>
+          <div class="kpi-val">12,4 t</div>
+          <span class="kpi-pill pill-gold">Objectif An 1 : 50 t</span>
+        </div>
+        <div class="kpi gold">
+          <div class="kpi-top"><span>Kilomètres évités</span><span>🍃</span></div>
+          <div class="kpi-val">−25 %</div>
+          <span class="kpi-pill pill-green">Tournées optimisées</span>
+        </div>
+      </section>
 
-    <section class="content">
-      <div id="tab-map">
-        <iframe class="map-frame" src="https://voice.kernelforge.codes/map3d" title="Carte 3D Isométrique Ramifiée Yaoundé"></iframe>
-      </div>
+      <section class="mid" id="sec-map">
+        <div class="card">
+          <div class="card-h">
+            <h2>Carte des points noirs · Yaoundé (3D Souveraine VPS)</h2>
+            <a href="https://voice.kernelforge.codes/map3d" target="_blank">Voir la carte →</a>
+          </div>
+          <iframe class="map-embed" src="https://voice.kernelforge.codes/map3d" title="Carte 3D Yaoundé"></iframe>
+          <div class="legend">
+            <span class="kpi-pill pill-red">Critique</span>
+            <span class="kpi-pill pill-gold">À surveiller</span>
+            <span class="kpi-pill pill-green">Traité</span>
+          </div>
+        </div>
 
-      <div id="tab-incidents" style="display:none" class="panel">
-        <h2>Signalements Citoyens Temps Réel (Appwrite + USSD *123#)</h2>
+        <div class="card">
+          <div class="card-h"><h2>Signalements · 7 derniers jours</h2></div>
+          <div class="bars">
+            <div class="bar-col"><span class="bar-num">32</span><div class="bar-fill" style="height:56%"></div><span class="bar-day">Lun</span></div>
+            <div class="bar-col"><span class="bar-num">41</span><div class="bar-fill" style="height:72%"></div><span class="bar-day">Mar</span></div>
+            <div class="bar-col"><span class="bar-num">28</span><div class="bar-fill" style="height:49%"></div><span class="bar-day">Mer</span></div>
+            <div class="bar-col"><span class="bar-num">52</span><div class="bar-fill" style="height:92%"></div><span class="bar-day">Jeu</span></div>
+            <div class="bar-col"><span class="bar-num">47</span><div class="bar-fill" style="height:82%"></div><span class="bar-day">Ven</span></div>
+            <div class="bar-col"><span class="bar-num">36</span><div class="bar-fill" style="height:64%"></div><span class="bar-day">Sam</span></div>
+            <div class="bar-col"><span class="bar-num">48</span><div class="bar-fill" style="height:85%"></div><span class="bar-day">Dim</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="sec-table">
+        <div class="card-h">
+          <h2>Derniers signalements</h2>
+          <a href="#sec-table">Tout voir →</a>
+        </div>
         <table>
-          <thead><tr><th>Réf</th><th>Quartier / Branche</th><th>Type</th><th>Canal</th><th>Remplissage</th><th>Statut</th></tr></thead>
+          <thead><tr><th>Référence</th><th>Type</th><th>Lieu</th><th>Source</th><th>Statut</th><th>Reçu</th></tr></thead>
           <tbody id="incRows"></tbody>
         </table>
-      </div>
-
-      <div id="tab-fleet" style="display:none" class="panel">
-        <h2>Flotte HYSACAM — 3 Branches Ramifiées vers Hub Valorisation (Modèle Camtel)</h2>
-        <table>
-          <thead><tr><th>Branche</th><th>Benne</th><th>Itinéraire</th><th>Charge</th><th>Guidage GPS</th></tr></thead>
-          <tbody>
-            <tr><td><b>T-012 Nord</b></td><td>HYS-104</td><td>Bastos → Etoudi → Nlongkak → Hub Valorisation</td><td>68 %</td><td><a href="cm://route?sll=3.892,11.511&dll=3.854,11.521&type=vehicle">Ouvrir CoMaps</a></td></tr>
-            <tr><td><b>T-014 Centre</b></td><td>HYS-209</td><td>Mokolo → Warda → Centre-Ville → Hub Valorisation</td><td>84 %</td><td><a href="cm://route?sll=3.874,11.498&dll=3.854,11.521&type=vehicle">Ouvrir CoMaps</a></td></tr>
-            <tr><td><b>T-016 Sud</b></td><td>HYS-312</td><td>Ngoa-Ekellé → Melen → Biyem-Assi → Mvan → Hub</td><td>75 %</td><td><a href="cm://route?sll=3.860,11.498&dll=3.854,11.521&type=vehicle">Ouvrir CoMaps</a></td></tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div id="tab-mrv" style="display:none" class="panel">
-        <h2>Pilotage MRV Carbone & Économie Circulaire</h2>
-        <p style="color:var(--muted);margin-top:8px;line-height:1.6">
-          Modèle d'implémentation pilote Yaoundé : <strong>4 800 000 FCFA (7 320 €)</strong> soit 0,032 % du budget annuel propreté de Yaoundé (~15 Mds FCFA/an), avec retour sur investissement estimé à 3–6 mois via l'optimisation carburant et la valorisation matière au Hub HYSACAM.
-        </p>
-      </div>
-
-      <div id="tab-screens" style="display:none" class="panel">
-        <h2>Catalogue des 60 Écrans Back-Office & Mairie</h2>
-        <div class="screens" id="scrList"></div>
-      </div>
-    </section>
+      </section>
+    </div>
   </main>
 
   <script>
     const DEFAULT_INC = [
-      { ref:'#ECO-104', dist:'Carrefour Melen (T-016)', type:'Débordement bac', ch:'App 4G', fill:'95%', st:'CRITIQUE' },
-      { ref:'#ECO-105', dist:'Marché Mokolo (T-014)', type:'Dépôt sauvage', ch:'USSD *123#', fill:'88%', st:'EN COURS' },
-      { ref:'#ECO-106', dist:'Nlongkak (T-012)', type:'Caniveau bouché', ch:'App 4G', fill:'70%', st:'ASSIGNÉ' },
-      { ref:'#ECO-107', dist:'Biyem-Assi (T-016)', type:'Bac plein', ch:'USSD *123#', fill:'92%', st:'CRITIQUE' },
+      { ref:'EC-0252', type:'Bac plein', lieu:'Carrefour Melen', source:'App citoyen', statut:'Nouveau', cls:'st-new', recu:'8 min' },
+      { ref:'EC-0251', type:'Dépôt sauvage', lieu:'Marché de Melen', source:'USSD', statut:'Qualifié', cls:'st-qual', recu:'24 min' },
+      { ref:'EC-0250', type:'Bac plein', lieu:'Entrée campus', source:'App citoyen', statut:'En cours', cls:'st-run', recu:'1 h 05' },
+      { ref:'EC-0249', type:'Dépôt sauvage', lieu:'Rue de la Poste', source:'SMS', statut:'En cours', cls:'st-run', recu:'2 h 40' },
     ];
+    let allRows = [...DEFAULT_INC];
 
-    function showTab(id, btn) {
-      ['map','incidents','fleet','mrv','screens'].forEach(t => document.getElementById('tab-'+t).style.display = t===id ? 'block' : 'none');
-      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    function focusSec(id, btn) {
+      document.querySelectorAll('.sb-item').forEach(b => b.classList.remove('active'));
       if (btn) btn.classList.add('active');
+      if (id === 'map') document.getElementById('sec-map').scrollIntoView({ behavior:'smooth' });
+      if (id === 'table') document.getElementById('sec-table').scrollIntoView({ behavior:'smooth' });
+    }
+
+    function renderRows(list) {
+      document.getElementById('incRows').innerHTML = list.map(r => `
+        <tr>
+          <td><b>${r.ref}</b></td>
+          <td>${r.type}</td>
+          <td>${r.lieu}</td>
+          <td>${r.source}</td>
+          <td><span class="kpi-pill ${r.cls}">${r.statut}</span></td>
+          <td style="color:var(--muted)">${r.recu}</td>
+        </tr>
+      `).join('');
+    }
+
+    function filterRows(q) {
+      const v = q.toLowerCase();
+      renderRows(allRows.filter(r => (r.ref + ' ' + r.type + ' ' + r.lieu + ' ' + r.source).toLowerCase().includes(v)));
     }
 
     async function init() {
-      let rows = DEFAULT_INC;
       try {
         const client = new Appwrite.Client().setEndpoint('https://appwrite.kernelforge.codes/v1').setProject('6b0e8422001e741bee56');
         const db = new Appwrite.Databases(client);
         const res = await db.listDocuments('eco_db', 'incidents');
         if (res.documents && res.documents.length) {
-          rows = res.documents.map(d => ({ ref: d.$id.slice(0,8), dist: d.district, type: d.category, ch: d.channel, fill: (d.fillPercent||80)+'%', st: d.status }));
+          allRows = res.documents.map(d => ({
+            ref: d.$id.toUpperCase().slice(0,8),
+            type: d.category,
+            lieu: d.district,
+            source: d.channel === 'USSD_123' ? 'USSD' : 'App citoyen',
+            statut: d.status,
+            cls: d.status === 'CRITIQUE' ? 'st-qual' : 'st-run',
+            recu: 'Live'
+          }));
         }
-        document.getElementById('awState').textContent = 'Connecté (Live)';
-      } catch (e) {
-        document.getElementById('awState').textContent = 'Prêt (Mode Démo)';
-      }
-      document.getElementById('incRows').innerHTML = rows.map(r => `
-        <tr><td><b>${r.ref}</b></td><td>${r.dist}</td><td>${r.type}</td><td>${r.ch}</td><td>${r.fill}</td>
-        <td><span class="pill ${r.st==='CRITIQUE'?'crit':r.st==='EN COURS'?'warn':''}">${r.st}</span></td></tr>`).join('');
-
-      document.getElementById('scrList').innerHTML = Array.from({length:60}, (_,i) => `<div class="scr"><b>BO · ${String(i+1).padStart(2,'0')}</b> Module Supervision #${i+1}</div>`).join('');
+      } catch {}
+      renderRows(allRows);
     }
     init();
   </script>
